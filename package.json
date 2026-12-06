@@ -55,7 +55,7 @@
     "ts-pptx": "^0.1.0",
     "ts-xlsx-edit": "^0.1.0",
     "ws": "^8.19.0",
-    "@flowdot.ai/pq": "file:../flowdot-pq"
+    "@flowdot.ai/pq": "^0.1.0"
   },
   "optionalDependencies": {
     "playwright-core": "^1.40.0"
