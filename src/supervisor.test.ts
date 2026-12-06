@@ -299,7 +299,7 @@ describe('signed audit records', () => {
     await reader.close();
 
     for (const r of records) {
-      expect(r.signature).toMatch(/^ed25519:/);
+      expect(r.signature).toMatch(/^mldsa65-ed25519:/);
     }
   });
 
@@ -310,10 +310,10 @@ describe('signed audit records', () => {
     }));
     await supervisor!.close();
 
-    const { loadPublicKey } = await import('@flowdot.ai/guardian-agent');
+    const { loadVerifyKey } = await import('@flowdot.ai/guardian-agent');
     const { readFileSync } = await import('node:fs');
     const pubPem = readFileSync(supervisor!.publicKeyPath!, 'utf-8');
-    const pubkey = loadPublicKey(pubPem);
+    const pubkey = loadVerifyKey(pubPem);
 
     const reader = await AuditLogReader.open(supervisor!.auditPath);
     const chainCount = await reader.verifyChain();
@@ -321,7 +321,7 @@ describe('signed audit records', () => {
     // Re-open for second iteration (verify chain consumed the iterator).
     await reader.close();
     const reader2 = await AuditLogReader.open(supervisor!.auditPath);
-    const sigCount = await reader2.verifySignatures(pubkey);
+    const sigCount = await reader2.verifySignatures(pubkey, { requireHybrid: true });
     await reader2.close();
     expect(sigCount).toBe(chainCount);
   });

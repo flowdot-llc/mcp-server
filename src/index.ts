@@ -26,6 +26,7 @@ export { createServer, startServer } from './server.js';
 export * from './types.js';
 
 // If running directly (not imported as a module)
+import './pq-tunnel-install.js'; // post-quantum API tunnel FIRST (Docs/POST_QUANTUM.md section 2b row C)
 import { startServer } from './server.js';
 
 // Stability hardening: a driven browser page can crash / disconnect and emit a

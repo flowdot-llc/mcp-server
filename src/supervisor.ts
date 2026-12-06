@@ -19,7 +19,7 @@
 import { existsSync, mkdirSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import type { KeyObject } from 'node:crypto';
+import type { AuditSigningKey } from '@flowdot.ai/guardian-agent';
 
 import {
   AuditLogWriter,
@@ -40,7 +40,7 @@ import {
 } from '@flowdot.ai/guardian-agent';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 
-import { loadOrCreateAuditKey } from './audit-keys.js';
+import { loadOrCreateHybridAuditKeyFor } from './audit-keys.js';
 import { redactArgs } from './redaction.js';
 
 export interface SupervisorOptions {
@@ -55,11 +55,11 @@ export interface SupervisorOptions {
   /** Set false to disable supervisor entirely. */
   enable?: boolean;
   /**
-   * Pre-supplied audit-signing private key (testing). When omitted, we
-   * loadOrCreateAuditKey() from ~/.flowdot/keys/audit.key. Pass `false`
-   * explicitly to disable signing.
+   * Pre-supplied audit-signing key (testing). When omitted, the machine's
+   * hybrid post-quantum key (ML-DSA-65 + Ed25519) is loaded or created at
+   * ~/.flowdot/keys/audit.pq.key. Pass `false` explicitly to disable signing.
    */
-  signWith?: KeyObject | false;
+  signWith?: AuditSigningKey | false;
   /** Optional override for the audit-key directory (testing). */
   keyDir?: string;
   /**
@@ -146,20 +146,20 @@ export async function createSupervisor(
   const agentId = options.agentId ?? 'mcp-server';
   const sessionId = options.sessionId ?? 'sess_' + sessionIdFromTimestamp();
 
-  // Resolve signing key: explicit `false` disables; pre-supplied KeyObject
-  // wins; otherwise load-or-create.
-  let signWith: KeyObject | undefined;
+  // Resolve signing key: explicit `false` disables; pre-supplied key wins;
+  // otherwise load-or-create the hybrid post-quantum key.
+  let signWith: AuditSigningKey | undefined;
   let publicKeyPath: string | null = null;
   if (options.signWith === false) {
     signWith = undefined;
   } else if (options.signWith) {
     signWith = options.signWith;
   } else {
-    const keyPair = loadOrCreateAuditKey(
+    const keyPair = loadOrCreateHybridAuditKeyFor(
       options.keyDir === undefined ? {} : { keyDir: options.keyDir },
     );
-    signWith = keyPair.privateKey;
-    publicKeyPath = keyPair.paths.publicKeyPath;
+    signWith = keyPair.signingKey;
+    publicKeyPath = keyPair.publicKeyPath;
   }
 
   // Deferred recovery state: if onTipRecovered fires with anything other

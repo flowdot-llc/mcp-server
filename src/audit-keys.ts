@@ -23,8 +23,10 @@ import { dirname, join } from 'node:path';
 import type { KeyObject } from 'node:crypto';
 import {
   generateEd25519KeyPair,
+  loadOrCreateHybridAuditKey,
   loadPrivateKey,
   loadPublicKey,
+  type HybridAuditKey,
 } from '@flowdot.ai/guardian-agent';
 
 export interface AuditKeyPaths {
@@ -40,6 +42,18 @@ export interface AuditKeyPair {
 
 export function defaultAuditKeyDir(): string {
   return join(homedir(), '.flowdot', 'keys');
+}
+
+/**
+ * Load or create the machine's hybrid post-quantum audit key (ML-DSA-65 +
+ * Ed25519): ~/.flowdot/keys/audit.pq.key (0o600) + audit.pq.pub. This is the
+ * key the supervisor signs with. Verify with
+ * `guardian-verify --pubkey ~/.flowdot/keys/audit.pq.pub` (add
+ * `--pubkey audit.pub.pem` for records written before the cut-over).
+ */
+export function loadOrCreateHybridAuditKeyFor(options: { keyDir?: string } = {}): HybridAuditKey {
+  const keyDir = options.keyDir ?? process.env.FLOWDOT_AUDIT_KEY_DIR ?? defaultAuditKeyDir();
+  return loadOrCreateHybridAuditKey(keyDir);
 }
 
 /**
