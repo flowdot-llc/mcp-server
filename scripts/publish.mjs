@@ -12,6 +12,7 @@
  * Usage (CI):      called by .github/workflows/publish.yml on v* tag push
  */
 
+import { packTarball, signTarball, uploadManifest, writeRuntimeShrinkwrap } from '@flowdot.ai/pq/publisher';
 import { execSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -55,7 +56,9 @@ function getLatestNpmVersion(pkgName) {
   }
 }
 
-function main() {
+const HUB_URL = process.env.FLOWDOT_HUB_URL || 'https://flowdot.ai';
+
+async function main() {
   // Snapshot original files for restore
   const originalPkgJson = fs.readFileSync(PKG_PATH, 'utf-8');
   const originalLock = fs.existsSync(LOCK_PATH) ? fs.readFileSync(LOCK_PATH, 'utf-8') : null;
@@ -98,16 +101,41 @@ function main() {
     // Update lockfile to match new pinned versions
     run('npm install --package-lock-only --ignore-scripts');
 
-    // Run the full publish gate via prepublishOnly (invoked automatically by npm publish)
-    // then publish. No --provenance because the repo is private (npm provenance
-    // requires public source for sigstore transparency log).
-    run('npm publish --access public');
+    // Post-quantum release (Docs/POST_QUANTUM.md row M): ship the tested runtime dependency
+    // tree with sha512 hashes inside the tarball, then sign that exact tarball.
+    const deps = writeRuntimeShrinkwrap(process.cwd());
+    console.log(`[publish] npm-shrinkwrap.json: ${deps} runtime packages pinned with sha512`);
+
+    // The full gate, run explicitly because the tarball is published as a file below.
+    run('npm run prepublishOnly');
+    const tarball = packTarball(process.cwd());
+    const signed = signTarball(tarball);
+    const manifestDir = path.resolve('release-manifests');
+    fs.mkdirSync(manifestDir, { recursive: true });
+    const manifestFile = path.join(manifestDir, `${tarball.name.replace(/[@/]/gu, '_')}-${tarball.version}.json`);
+    fs.writeFileSync(manifestFile, JSON.stringify(signed, null, 2) + '\n');
+    console.log(`[publish] signed release manifest: ${path.relative(process.cwd(), manifestFile)}`);
+
+    // Publish exactly the signed file. No --provenance because the repo is private (npm
+    // provenance requires public source for sigstore transparency log).
+    run(`npm publish "${tarball.file}" --access public`);
+    fs.rmSync(tarball.file, { force: true });
+
+    const up = await uploadManifest(HUB_URL, signed);
+    if (up.ok) {
+      console.log(`[publish] release manifest stored on ${HUB_URL} (HTTP ${up.status})`);
+    } else {
+      console.error(`[publish] WARNING: Hub refused the release manifest (HTTP ${up.status}): ${up.body.slice(0, 300)}`);
+      console.error(`[publish] upload it later: POST ${HUB_URL}/api/releases/manifests with ${path.relative(process.cwd(), manifestFile)}`);
+      process.exitCode = 3;
+    }
 
     console.log('\n[publish] SUCCESS');
   } catch (err) {
     console.error(`\n[publish] FAILED: ${err.message}`);
     process.exitCode = 1;
   } finally {
+    fs.rmSync(path.resolve('npm-shrinkwrap.json'), { force: true });
     // Always restore, even on failure
     try {
       fs.writeFileSync(PKG_PATH, originalPkgJson);
@@ -125,4 +153,4 @@ function main() {
   }
 }
 
-main();
+await main();

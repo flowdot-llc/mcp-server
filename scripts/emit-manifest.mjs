@@ -193,7 +193,10 @@ async function buildToolRoutes(tools, dispatchToolCall, FlowDotApiClient) {
         return {}; // permissive; handler may post-process but we already captured
       }
     }
-    const api = new RecordingClient('http://localhost', 'recording');
+    // The client sends through its own fetch hook (the post-quantum tunnel, Docs/POST_QUANTUM.md
+    // row C); hand it one that goes through globalThis.fetch so direct-fetch methods
+    // (panicClear, openEmailAttachmentContent) are captured by the stub below.
+    const api = new RecordingClient('http://localhost', 'recording', undefined, undefined, (url, opts) => globalThis.fetch(url, opts));
 
     // Capture handlers that call fetch() directly (bypassing this.request).
     globalThis.fetch = async (url, options = {}) => {

@@ -477,7 +477,9 @@ describe('rate limiting', () => {
       expect(r.isError).toBeFalsy();
     }
     await supervisor!.close();
-  });
+    // 100 calls = 200 audit rows, each signed with hybrid ML-DSA-65 + Ed25519 in pure JS
+    // (Docs/POST_QUANTUM.md row H): about 5 s on this machine, past vitest's 5 s default under load.
+  }, 30_000);
 });
 
 // ============================================================================
