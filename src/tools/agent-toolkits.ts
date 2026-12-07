@@ -1943,13 +1943,13 @@ const httpEndpointConfigSchema = {
       properties: {
         algorithm: {
           type: 'string',
-          enum: ['ed25519', 'hmac-sha256', 'hmac-sha512'],
-          description: 'Signing algorithm. Robinhood uses ed25519; most other crypto exchanges use hmac-sha256.',
+          enum: ['ed25519', 'hmac-sha256', 'hmac-sha512', 'ml-dsa-65'],
+          description: 'Signing algorithm. Robinhood uses ed25519; most other crypto exchanges use hmac-sha256; ml-dsa-65 is FIPS 204 post-quantum (pure, empty context) for APIs that accept it.',
         },
         key_credential: {
           type: 'string',
           description:
-            'Name of a credential (declared in the toolkit) holding the signing key. For ed25519, base64-encoded 32-byte seed or 64-byte secretKey. For HMAC, the raw secret string.',
+            'Name of a credential (declared in the toolkit) holding the signing key. For ed25519, base64-encoded 32-byte seed or 64-byte secretKey. For ml-dsa-65, base64-encoded 32-byte seed (FIPS 204). For HMAC, the raw secret string.',
         },
         message_template: {
           type: 'string',
